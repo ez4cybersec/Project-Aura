@@ -1,10 +1,58 @@
+# AURA: AI-Powered Network Threat Analysis
+
+AURA analyzes HTTP traffic from PCAP, PCAPNG and CSV files, flags likely web attacks and shows them on a dashboard with explanations and mitigation advice.
+
+Built for Smart India Hackathon 2025 (National Finalist, Problem Statement 25229: IP-Based Attack Detection System).
+
+## Features
+
+- Upload PCAP, PCAPNG or CSV captures for background analysis
+- Layered detection: regex rules, TF-IDF with Naive Bayes, URL spoofing checks and BERT
+- Dashboard with findings, statistics and traffic charts
+- Token-level explanations (SecBERT and Captum) and mitigation advice (Gemma)
+
+## Tech Stack
+
+- **Frontend:** React, Vite, Tailwind CSS, Recharts
+- **Backend:** Python, Django REST Framework
+- **ML:** scikit-learn, PyTorch, Transformers, Captum
+
+## Setup
+
+### Prerequisites
+
+- Python 3.11 or later
+- Node.js 18 or later
+- Wireshark's `tshark` on your `PATH` (for PCAP and PCAPNG files)
+- A Hugging Face account with access to `google/gemma-3-270m-it`
+
+### Backend
+
 ```powershell
-cd auraa-frontend
+git clone https://github.com/ez4cybersec/Project-Aura.git
+cd Project-Aura/aura/backend
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu121
+$env:HF_TOKEN="your_token"
+huggingface-cli login --token $env:HF_TOKEN
+python manage.py migrate
+python manage.py runserver
+```
+
+The pinned PyTorch build targets CUDA 12.1.
+
+### Frontend
+
+In a second terminal, from the repository root:
+
+```powershell
+cd aura
 npm ci
 npm run dev -- --port 5173 --strictPort
 ```
 
-Open [http://localhost:5173](http://localhost:5173). Frontend requests currently target `http://127.0.0.1:8000`; Django allows the localhost and loopback origins on port `5173`. Using different addresses or ports requires updating the frontend request URLs and backend CORS settings.
+Open http://localhost:5173. The frontend expects the API at `http://127.0.0.1:8000`.
 
 ## Usage
 
@@ -56,14 +104,14 @@ curl.exe -X POST http://127.0.0.1:8000/api/upload-capture/ -F "file=@C:\captures
 
 ## Development Checks
 
-From `auraa-frontend`:
+From `aura`:
 
 ```powershell
 npm run lint
 npm run build
 ```
 
-From `server/backend`, with the virtual environment active:
+From `aura/backend`, with the virtual environment active:
 
 ```powershell
 python manage.py check
@@ -81,14 +129,7 @@ The backend test module is currently a scaffold with no implemented test cases. 
 - **File retention:** Input uploads are deleted after processing; generated analysis CSV files remain in `uploads/` until removed.
 - **Development configuration:** The backend enables debug mode and the analysis endpoints do not implement user authentication. Production deployment requires appropriate security configuration and access controls.
 
-## Troubleshooting
+## Model Notes
 
-| Symptom | Check |
-| --- | --- |
-| Capture produces no requests | Verify `tshark --version` works and the capture contains HTTP traffic visible to TShark |
-| Dashboard cannot reach the API | Start Django on port `8000` and use frontend port `5173` with an allowed origin |
-| ML detections are absent | Verify that both matching `.joblib` artifacts exist in `ml_model/` |
-| Model loading or explanation fails | Check backend logs, model files, available memory, network access, and Hugging Face permissions |
-| Results appear unchanged | Wait for the five-second refresh and inspect backend logs for background-task errors |
-| A `.cap` upload is rejected | Use a supported `.pcap`, `.pcapng`, or `.csv` file; the backend rejects `.cap` despite the frontend picker accepting it |
-
+- If no local model is found in `aura/backend/models`, the BERT layer falls back to `bert-base-uncased`, which is not trained for attack detection.
+- SecBERT is loaded from its public base model with a new classification layer, so treat token highlights as illustrative.
